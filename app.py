@@ -2,6 +2,7 @@ from pathlib import Path
 import streamlit as st
 from views.investigation import show_investigation
 from views.visual_evidence import render_visual_evidence
+from modules.investigation_manager import list_evidence, get_evidence, load_visual, result_path
 
 st.set_page_config(page_title='PoseTrust | Forensic Intelligence',page_icon='◈',layout='wide',initial_sidebar_state='expanded')
 st.markdown('<style>'+ (Path(__file__).parent/'assets'/'style.css').read_text(encoding='utf-8')+'</style>',unsafe_allow_html=True)
@@ -28,11 +29,19 @@ def fusion_page(): pending('Multimodal fusion','Trained cross-modal attention')
 def explain_page(): pending('Explainability','Model attribution')
 def report_page():
     st.title('Forensic reports'); st.write('Generate a report from a completed visual investigation.'); st.page_link(visual,label='Open visual investigation',icon=':material/arrow_forward:')
-    r=st.session_state.get('visual_analysis_result'); pdf=st.session_state.get('visual_pdf')
-    if r:
+    case_id=st.session_state.get('active_evidence_id')
+    if not case_id: st.info('Select a registered investigation.'); return
+    try:
+        evidence=get_evidence(case_id); r=load_visual(evidence)
+        if r is None: st.info('Run visual analysis first.'); return
+        st.caption(f"{case_id} | {evidence['original_filename']}")
         from modules.pdf_report import build_report
-        if st.button('Generate PDF for '+r['video_name'],icon=':material/picture_as_pdf:'): pdf=build_report(r); st.session_state['visual_pdf']=pdf
-        if pdf: st.download_button('Download latest visual report',pdf,file_name='PoseTrust_report.pdf',mime='application/pdf')
+        path=result_path(case_id).parent/'visual_report.pdf'
+        if st.button('Generate PDF',icon=':material/picture_as_pdf:'):
+            path.write_bytes(build_report(r))
+        if path.exists() and path.stat().st_mtime_ns >= result_path(case_id).stat().st_mtime_ns:
+            st.download_button('Download visual report',path.read_bytes(),file_name=case_id+'_visual.pdf',mime='application/pdf')
+    except Exception as exc: st.error(str(exc))
 def evaluation_page():
     import pandas as pd
     st.title('Model evaluation'); st.caption('Held-out facial images only; no video-level accuracy claim.')
@@ -51,6 +60,17 @@ evaluation=st.Page(evaluation_page,title='Model Evaluation',icon=':material/anal
 with st.sidebar:
     st.markdown('<div class="brand-title">◈ POSETRUST</div><div class="brand-subtitle">FORENSIC INTELLIGENCE</div>',unsafe_allow_html=True)
 pg=st.navigation({'WORKSPACE':[home,investigation],'EVIDENCE':[visual,pose,audio,fusion,explain],'RESEARCH':[reports,evaluation]})
-with st.sidebar: st.divider(); st.caption('Research prototype · v0.2.1 · CPU')
+with st.sidebar:
+    st.divider()
+    records=list_evidence(); labels={r['evidence_id']:r['original_filename']+' | '+r['evidence_id'] for r in records}
+    choices=[None]+list(labels)
+    active=st.session_state.get('active_evidence_id')
+    if active not in choices: active=None
+    if st.session_state.get('case_selector') != active:
+        st.session_state['case_selector']=active
+    def select_case():
+        st.session_state['active_evidence_id']=st.session_state['case_selector']
+    st.selectbox('Active investigation',choices,format_func=lambda x:labels.get(x,'Select evidence'),key='case_selector',on_change=select_case)
+    st.caption('Research prototype · v0.3.0 · CPU')
 pg.run()
 st.caption('POSETRUST / RESEARCH EDITION 2026')

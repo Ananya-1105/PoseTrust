@@ -1,5 +1,6 @@
 from pathlib import Path
-import hashlib, tempfile, json
+import json
+from modules.investigation_manager import get_evidence, verify_evidence, save_visual, load_visual
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
@@ -13,31 +14,41 @@ def render_visual_evidence():
     st.caption('WORKSPACE / VISUAL INTELLIGENCE')
     st.title('Visual investigation')
     st.caption('Inspect facial evidence, compare models and export a forensic record.')
+    case_id=st.session_state.get('active_evidence_id')
+    if not case_id:
+        st.info('Register evidence or select an investigation in the sidebar.'); return
+    try:
+        evidence=get_evidence(case_id); verify_evidence(evidence)
+        saved=load_visual(evidence)
+    except Exception as exc:
+        st.error(str(exc)); return
+    digest=evidence['sha256']
+    st.caption(f"Active investigation: {case_id} | {evidence['original_filename']}")
     with st.container(border=True):
         a,b=st.columns([3,2])
         with a:
-            uploaded=st.file_uploader('Video evidence',type=['mp4','mov','avi','mkv'],key='visual_video_upload')
-            if uploaded: st.video(uploaded.getvalue())
+            st.video(evidence['stored_path']); st.caption('Registered evidence — no re-upload required.')
         with b:
             st.subheader('Analysis settings')
-            n=st.slider('Sampled frames',3,20,10)
-            research=st.toggle('Include ViT and FFT research models',True)
-            run=st.button('Run investigation',icon=':material/play_circle:',type='primary',use_container_width=True,disabled=uploaded is None)
-    if uploaded is None: return
-    data=uploaded.getvalue(); digest=hashlib.sha256(data).hexdigest(); key=(digest,uploaded.name,n,research)
+            settings=saved.get('analysis_settings',{}) if saved else {}
+            n=st.slider('Sampled frames',3,20,settings.get('sample_count',10),key='samples_'+case_id)
+            research=st.toggle('Include ViT and FFT research models',settings.get('research',True),key='research_'+case_id)
+            run=st.button('Run investigation',icon=':material/play_circle:',type='primary',use_container_width=True)
     if run:
-        st.session_state.pop('visual_analysis_result',None); st.session_state.pop('visual_analysis_key',None); st.session_state.pop('visual_pdf',None)
         bar=st.progress(0,text='Analyzing facial evidence')
         try:
-            with tempfile.TemporaryDirectory() as tmp:
-                path=Path(tmp)/('evidence'+Path(uploaded.name).suffix); path.write_bytes(data)
-                r=analyze_video(path,sample_count=n,include_research_models=research,progress_callback=lambda v:bar.progress(float(v)))
-            r.update(video_name=uploaded.name,sha256=digest)
-            st.session_state['visual_analysis_result']=r; st.session_state['visual_analysis_key']=key
-        except Exception as exc: st.exception(exc)
+            verify_evidence(evidence)
+            r=analyze_video(evidence['stored_path'],sample_count=n,include_research_models=research,progress_callback=lambda v:bar.progress(float(v)))
+            save_visual(evidence,r,n,research)
+            saved=load_visual(evidence)
+            st.success('Results saved to this investigation.')
+        except Exception as exc:
+            st.exception(exc); return
         finally: bar.empty()
-    if st.session_state.get('visual_analysis_key')!=key: return
-    r=st.session_state['visual_analysis_result']; summaries=r['model_summary']
+    if saved is None: return
+    r=saved; summaries=r['model_summary']
+    if r['analysis_settings'] != {'sample_count':n,'research':research}:
+        st.warning('Showing the last saved analysis. Run investigation to apply the changed settings.')
     for c,(label,value) in zip(st.columns(4),[('Sampled frames',r['sampled_frames']),('Valid faces',r['valid_face_frames']),('Face coverage',f"{r['face_coverage']:.0%}"),('Processing time',f"{r['processing_time_seconds']:.2f}s")]):
         with c: st.metric(label,value,border=True)
     st.info(r['assessment']+' — preliminary screening, not an authenticity verdict.')
@@ -63,15 +74,20 @@ def render_visual_evidence():
     previews=r['previews']
     with tabs[2]:
         if previews:
-            idx=st.select_slider('Inspect frame',options=list(range(len(previews))),format_func=lambda i:f"{previews[i]['timestamp_seconds']:.2f}s",key='inspect_face'); x=previews[idx]; a,b=st.columns([3,1]); a.image(x['image'],caption=f"Frame {x['frame_index']}"); b.image(x['face'],caption='Face crop'); b.write('EfficientNet: '+x['prediction'])
+            idx=st.select_slider('Inspect frame',options=list(range(len(previews))),format_func=lambda i:f"{previews[i]['timestamp_seconds']:.2f}s",key='inspect_face_'+case_id); x=previews[idx]; a,b=st.columns([3,1]); a.image(x['image'],caption=f"Frame {x['frame_index']}"); b.image(x['face'],caption='Face crop'); b.write('EfficientNet: '+x['prediction'])
         else: st.info('No face previews.')
     with tabs[3]:
         if previews:
-            idx=st.select_slider('Inspect spectrum',options=list(range(len(previews))),format_func=lambda i:f"{previews[i]['timestamp_seconds']:.2f}s",key='inspect_fft'); x=previews[idx]; spec=compute_fft_spectrum(Image.fromarray(x['face'])); a,b=st.columns([1,2]); a.image(x['face']); fig=go.Figure(go.Heatmap(z=spec['log_magnitude'],colorscale='Magma')); fig.update_layout(height=390,yaxis=dict(autorange='reversed',scaleanchor='x')); b.plotly_chart(fig,use_container_width=True); st.caption('Log FFT magnitude; descriptive spectrum, not attribution.')
+            idx=st.select_slider('Inspect spectrum',options=list(range(len(previews))),format_func=lambda i:f"{previews[i]['timestamp_seconds']:.2f}s",key='inspect_fft_'+case_id); x=previews[idx]; spec=compute_fft_spectrum(Image.fromarray(x['face'])); a,b=st.columns([1,2]); a.image(x['face']); fig=go.Figure(go.Heatmap(z=spec['log_magnitude'],colorscale='Magma')); fig.update_layout(height=390,yaxis=dict(autorange='reversed',scaleanchor='x')); b.plotly_chart(fig,use_container_width=True); st.caption('Log FFT magnitude; descriptive spectrum, not attribution.')
         else: st.info('No frequency evidence.')
     with tabs[4]:
         st.subheader('Investigation export'); st.code(digest,language=None); st.caption('PDF contains metadata, model scores, temporal plots, frame records, facial previews, FFT spectra and limitations.')
+        from modules.investigation_manager import result_path
+        pdf_path=result_path(case_id).parent/'visual_report.pdf'
+        # Report bytes are rebuilt from the current saved result to prevent stale exports.
         if st.button('Generate detailed PDF',icon=':material/picture_as_pdf:',type='primary'):
-            with st.spinner('Building report...'): st.session_state['visual_pdf']=build_report(r)
-        if 'visual_pdf' in st.session_state: st.download_button('Download PDF',st.session_state['visual_pdf'],file_name='PoseTrust_'+digest[:12]+'.pdf',mime='application/pdf',icon=':material/download:')
-        st.download_button('Download structured JSON',json.dumps({k:v for k,v in r.items() if k!='previews'},indent=2),file_name='PoseTrust_'+digest[:12]+'.json',mime='application/json')
+            with st.spinner('Building report...'):
+                pdf=build_report(r)
+                pdf_path.write_bytes(pdf)
+                st.download_button('Download PDF',pdf,file_name=case_id+'_visual.pdf',mime='application/pdf',icon=':material/download:')
+        st.download_button('Download structured JSON',json.dumps({k:v for k,v in r.items() if k!='previews'},indent=2),file_name=case_id+'_visual.json',mime='application/json')
