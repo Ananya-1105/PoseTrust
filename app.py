@@ -1,346 +1,56 @@
-
 from pathlib import Path
-
 import streamlit as st
-
 from views.investigation import show_investigation
 from views.visual_evidence import render_visual_evidence
 
+st.set_page_config(page_title='PoseTrust | Forensic Intelligence',page_icon='◈',layout='wide',initial_sidebar_state='expanded')
+st.markdown('<style>'+ (Path(__file__).parent/'assets'/'style.css').read_text(encoding='utf-8')+'</style>',unsafe_allow_html=True)
 
-# =================================================
-# Application configuration
-# =================================================
+def overview():
+    st.caption('POSETRUST / RESEARCH WORKSPACE')
+    st.markdown('<div class="hero"><div class="eyebrow">FORENSIC INTELLIGENCE / 2026</div><h1>Evidence beyond appearance.</h1><p>Investigate facial artifacts, motion and audio-visual consistency in a single research workspace.</p></div>',unsafe_allow_html=True)
+    st.page_link(visual,label='Launch visual investigation',icon=':material/arrow_forward:')
+    st.subheader('Visual research benchmark')
+    for c,(name,value) in zip(st.columns(4),[('EfficientNet accuracy','97.71%'),('ViT + FFT accuracy','84.64%'),('Fusion macro F1','81.95%'),('Held-out images','5,514')]):
+        with c: st.metric(name,value,border=True)
+    st.caption('Image-level research results, not video-level accuracy.')
+    st.subheader('Investigation workspace')
+    for cols,items in [(st.columns(3),[(investigation,'Evidence intake','Register video and SHA-256 fingerprints',True),(visual,'Visual intelligence','Inspect facial crops and four models',True),(pose,'Pose dynamics','Whole-body motion analysis',False)]),(st.columns(3),[(audio,'Audio evidence','Speech and synchronization',False),(fusion,'Multimodal fusion','Cross-modal research',False),(reports,'Forensic reports','Export visual investigation PDF',True)])]:
+        for col,(page,title,desc,ready) in zip(cols,items):
+            with col,st.container(border=True):
+                st.caption('AVAILABLE' if ready else 'PLANNED'); st.subheader(title); st.write(desc); st.page_link(page,label='Open workspace',icon=':material/arrow_forward:')
 
-st.set_page_config(
-    page_title="PoseTrust | Forensic Intelligence",
-    page_icon="◈",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+def pending(title,description):
+    st.title(title); st.info(description+' — under development. No model results are available yet.')
+def pose_page(): pending('Pose dynamics','Whole-body keypoint and temporal analysis')
+def audio_page(): pending('Audio evidence','Audio and synchronization analysis')
+def fusion_page(): pending('Multimodal fusion','Trained cross-modal attention')
+def explain_page(): pending('Explainability','Model attribution')
+def report_page():
+    st.title('Forensic reports'); st.write('Generate a report from a completed visual investigation.'); st.page_link(visual,label='Open visual investigation',icon=':material/arrow_forward:')
+    r=st.session_state.get('visual_analysis_result'); pdf=st.session_state.get('visual_pdf')
+    if r:
+        from modules.pdf_report import build_report
+        if st.button('Generate PDF for '+r['video_name'],icon=':material/picture_as_pdf:'): pdf=build_report(r); st.session_state['visual_pdf']=pdf
+        if pdf: st.download_button('Download latest visual report',pdf,file_name='PoseTrust_report.pdf',mime='application/pdf')
+def evaluation_page():
+    import pandas as pd
+    st.title('Model evaluation'); st.caption('Held-out facial images only; no video-level accuracy claim.')
+    st.dataframe(pd.DataFrame({'Model':['EfficientNet','Frozen ViT','FFT-only','ViT + FFT'],'Accuracy (%)':[97.71,83.51,76.30,84.64],'Macro F1 (%)':[97.06,80.82,72.17,81.95]}),hide_index=True,use_container_width=True)
+    st.info('Fusion improvement over frozen ViT is descriptive; group-bootstrap confidence intervals crossed zero.')
 
-
-# =================================================
-# Load custom CSS
-# =================================================
-
-BASE_DIR = Path(__file__).resolve().parent
-
-CSS_FILE = BASE_DIR / "assets" / "style.css"
-
-if CSS_FILE.exists():
-
-    css = CSS_FILE.read_text(encoding="utf-8-sig")
-
-    st.markdown(
-        f"<style>{css}</style>",
-        unsafe_allow_html=True
-    )
-
-
-# =================================================
-# Sidebar navigation
-# =================================================
-
+home=st.Page(overview,title='Overview',icon=':material/dashboard:',default=True)
+investigation=st.Page(show_investigation,title='New Investigation',icon=':material/folder_open:')
+visual=st.Page(render_visual_evidence,title='Visual Evidence',icon=':material/face:')
+pose=st.Page(pose_page,title='Pose Dynamics',icon=':material/accessibility_new:')
+audio=st.Page(audio_page,title='Audio Evidence',icon=':material/graphic_eq:')
+fusion=st.Page(fusion_page,title='Multimodal Fusion',icon=':material/hub:')
+explain=st.Page(explain_page,title='Explainability',icon=':material/visibility:')
+reports=st.Page(report_page,title='Forensic Reports',icon=':material/description:')
+evaluation=st.Page(evaluation_page,title='Model Evaluation',icon=':material/analytics:')
 with st.sidebar:
-
-    st.markdown(
-        """
-        <div class="brand-title">POSETRUST</div>
-        <div class="brand-subtitle">
-            FORENSIC INTELLIGENCE
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.divider()
-
-    selected_page = st.radio(
-        "WORKSPACE",
-        [
-            "Overview",
-            "New Investigation",
-            "Visual Evidence",
-            "Pose Dynamics",
-            "Audio Evidence",
-            "Multimodal Fusion",
-            "Explainability",
-            "Forensic Reports",
-            "Model Evaluation"
-        ]
-    )
-
-    st.divider()
-
-    st.caption("Research Prototype")
-    st.caption("Version 0.2.0")
-
-    st.success("Visual Detection Integrated")
-
-    st.caption("Execution Device: CPU")
-
-
-# =================================================
-# Reusable glass card component
-# =================================================
-
-def glass_card(number, title, description, model):
-
-    st.html(f"""
-        <div class="glass-card">
-
-            <div class="card-number">
-                {number}
-            </div>
-
-            <div class="card-title">
-                {title}
-            </div>
-
-            <div class="card-description">
-                {description}
-            </div>
-
-            <div class="card-model">
-                {model}
-            </div>
-
-        </div>
-    """)
-
-
-# =================================================
-# Overview page
-# =================================================
-
-if selected_page == "Overview":
-
-    st.html("""
-        <div class="hero-section">
-
-            <div class="hero-label">
-                EXPLAINABLE MULTIMODAL INTELLIGENCE
-            </div>
-
-            <div class="hero-title">
-                Beyond what meets the eye.
-            </div>
-
-            <div class="hero-description">
-                PoseTrust is an explainable AI research
-                platform designed for forensic video
-                authentication through the combined
-                analysis of facial appearance,
-                whole-body motion and audio-visual
-                consistency.
-            </div>
-
-        </div>
-    """)
-
-    st.divider()
-
-    # ---------------------------------------------
-    # Research metrics
-    # ---------------------------------------------
-
-    st.subheader("Visual Research Performance")
-
-    metric1, metric2, metric3, metric4 = st.columns(4)
-
-    metric1.metric(
-        "EfficientNet Accuracy",
-        "97.71%"
-    )
-
-    metric2.metric(
-        "Fusion Accuracy",
-        "84.64%"
-    )
-
-    metric3.metric(
-        "Fusion Macro F1",
-        "81.95%"
-    )
-
-    metric4.metric(
-        "Evaluated Models",
-        "4"
-    )
-
-    st.caption(
-        "Research results obtained from 5,514 "
-        "held-out facial images. These measurements "
-        "do not represent video-level detection accuracy."
-    )
-
-    st.divider()
-
-    # ---------------------------------------------
-    # Three evidence streams
-    # ---------------------------------------------
-
-    st.subheader(
-        "Three complementary evidence streams"
-    )
-
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-
-        glass_card(
-            "01 / VISUAL",
-            "Visual Intelligence",
-            "Examine facial textures, synthesis "
-            "artifacts and frequency characteristics "
-            "using four evaluated visual models.",
-            "INTEGRATED: EFFICIENTNET + VIT + FFT"
-        )
-
-    with col2:
-
-        glass_card(
-            "02 / POSE",
-            "Motion Intelligence",
-            "Analyze whole-body keypoints, joint "
-            "trajectories and temporal dynamics.",
-            "PLANNED: RTMPOSE + ST-GCN"
-        )
-
-    with col3:
-
-        glass_card(
-            "03 / AUDIO",
-            "Audio Intelligence",
-            "Examine speech representations "
-            "and audio-visual synchronization.",
-            "PLANNED: WAVLM + AV MATCHING"
-        )
-
-    st.write("")
-
-    # ---------------------------------------------
-    # Research capabilities
-    # ---------------------------------------------
-
-    st.subheader("Research capabilities")
-
-    col4, col5, col6 = st.columns(3)
-
-    with col4:
-
-        glass_card(
-            "04 / FUSION",
-            "Cross-Modal Fusion",
-            "Combine visual, pose and audio "
-            "features into a unified representation.",
-            "PLANNED: CROSS-MODAL ATTENTION"
-        )
-
-    with col5:
-
-        glass_card(
-            "05 / XAI",
-            "Explainable AI",
-            "Investigate influential facial regions, "
-            "frequency representations and future "
-            "multimodal explanations.",
-            "IN PROGRESS: VISUAL EXPLAINABILITY"
-        )
-
-    with col6:
-
-        glass_card(
-            "06 / FORENSICS",
-            "Evidence Integrity",
-            "Maintain traceable evidence fingerprints "
-            "and generate downloadable investigation "
-            "records.",
-            "IMPLEMENTED: SHA-256"
-        )
-
-    st.write("")
-
-    st.success(
-        "Visual deepfake detection models are "
-        "integrated into the local application."
-    )
-
-    st.info(
-        "The current prototype supports sampled-frame "
-        "visual analysis. Pose dynamics, audio analysis "
-        "and full multimodal authentication remain "
-        "under development."
-    )
-
-
-# =================================================
-# New investigation page
-# =================================================
-
-elif selected_page == "New Investigation":
-
-    show_investigation()
-
-
-# =================================================
-# Visual Evidence page
-# =================================================
-
-elif selected_page == "Visual Evidence":
-
-    render_visual_evidence()
-
-
-# =================================================
-# Remaining analysis pages
-# =================================================
-
-else:
-
-    st.title(selected_page)
-
-    descriptions = {
-
-        "Pose Dynamics":
-            "Whole-body pose and temporal movement analysis.",
-
-        "Audio Evidence":
-            "Speech features and audio-visual consistency.",
-
-        "Multimodal Fusion":
-            "Cross-modal attention and feature fusion.",
-
-        "Explainability":
-            "Frame, joint and audio-level explanations.",
-
-        "Forensic Reports":
-            "Evidence records and downloadable reports.",
-
-        "Model Evaluation":
-            "Performance metrics and ablation studies."
-    }
-
-    st.write(
-        descriptions.get(selected_page, "")
-    )
-
-    st.info(
-        "This module is under development."
-    )
-
-
-# =================================================
-# Footer
-# =================================================
-
-st.markdown(
-    """
-    <div class="footer">
-        POSETRUST · FORENSIC VIDEO AUTHENTICATION
-        <br>
-        RESEARCH EDITION 2026
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+    st.markdown('<div class="brand-title">◈ POSETRUST</div><div class="brand-subtitle">FORENSIC INTELLIGENCE</div>',unsafe_allow_html=True)
+pg=st.navigation({'WORKSPACE':[home,investigation],'EVIDENCE':[visual,pose,audio,fusion,explain],'RESEARCH':[reports,evaluation]})
+with st.sidebar: st.divider(); st.caption('Research prototype · v0.2.1 · CPU')
+pg.run()
+st.caption('POSETRUST / RESEARCH EDITION 2026')
