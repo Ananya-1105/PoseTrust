@@ -1,8 +1,15 @@
 
 from pathlib import Path
+
 import streamlit as st
+
 from views.investigation import show_investigation
+from views.visual_evidence import render_visual_evidence
+
+
+# =================================================
 # Application configuration
+# =================================================
 
 st.set_page_config(
     page_title="PoseTrust | Forensic Intelligence",
@@ -11,12 +18,17 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+
+# =================================================
 # Load custom CSS
+# =================================================
 
 BASE_DIR = Path(__file__).resolve().parent
+
 CSS_FILE = BASE_DIR / "assets" / "style.css"
 
 if CSS_FILE.exists():
+
     css = CSS_FILE.read_text(encoding="utf-8-sig")
 
     st.markdown(
@@ -24,7 +36,10 @@ if CSS_FILE.exists():
         unsafe_allow_html=True
     )
 
+
+# =================================================
 # Sidebar navigation
+# =================================================
 
 with st.sidebar:
 
@@ -56,12 +71,18 @@ with st.sidebar:
     )
 
     st.divider()
+
     st.caption("Research Prototype")
-    st.caption("Version 0.1.0")
+    st.caption("Version 0.2.0")
+
+    st.success("Visual Detection Integrated")
+
+    st.caption("Execution Device: CPU")
 
 
+# =================================================
 # Reusable glass card component
-
+# =================================================
 
 def glass_card(number, title, description, model):
 
@@ -88,49 +109,96 @@ def glass_card(number, title, description, model):
     """)
 
 
+# =================================================
 # Overview page
+# =================================================
 
 if selected_page == "Overview":
 
-    if selected_page == "Overview":
-        st.html("""
-            <div class="hero-section">
+    st.html("""
+        <div class="hero-section">
 
-                <div class="hero-label">
-                    EXPLAINABLE MULTIMODAL INTELLIGENCE
-                </div>
-
-                <div class="hero-title">
-                    Beyond what meets the eye.
-                </div>
-
-                <div class="hero-description">
-                    PoseTrust is an explainable AI research
-                    platform for forensic video authentication
-                    through the combined analysis of facial
-                    appearance, whole-body motion and
-                    audio-visual consistency.
-                </div>
-
+            <div class="hero-label">
+                EXPLAINABLE MULTIMODAL INTELLIGENCE
             </div>
-        """)
 
-        st.divider()
+            <div class="hero-title">
+                Beyond what meets the eye.
+            </div>
 
-    st.subheader("Three complementary evidence streams")
+            <div class="hero-description">
+                PoseTrust is an explainable AI research
+                platform designed for forensic video
+                authentication through the combined
+                analysis of facial appearance,
+                whole-body motion and audio-visual
+                consistency.
+            </div>
+
+        </div>
+    """)
+
+    st.divider()
+
+    # ---------------------------------------------
+    # Research metrics
+    # ---------------------------------------------
+
+    st.subheader("Visual Research Performance")
+
+    metric1, metric2, metric3, metric4 = st.columns(4)
+
+    metric1.metric(
+        "EfficientNet Accuracy",
+        "97.71%"
+    )
+
+    metric2.metric(
+        "Fusion Accuracy",
+        "84.64%"
+    )
+
+    metric3.metric(
+        "Fusion Macro F1",
+        "81.95%"
+    )
+
+    metric4.metric(
+        "Evaluated Models",
+        "4"
+    )
+
+    st.caption(
+        "Research results obtained from 5,514 "
+        "held-out facial images. These measurements "
+        "do not represent video-level detection accuracy."
+    )
+
+    st.divider()
+
+    # ---------------------------------------------
+    # Three evidence streams
+    # ---------------------------------------------
+
+    st.subheader(
+        "Three complementary evidence streams"
+    )
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
+
         glass_card(
             "01 / VISUAL",
             "Visual Intelligence",
             "Examine facial textures, synthesis "
-            "artifacts and frequency inconsistencies.",
-            "PLANNED: VIT + FFT"
+            "artifacts and frequency characteristics "
+            "using four evaluated visual models.",
+            "INTEGRATED: EFFICIENTNET + VIT + FFT"
         )
 
     with col2:
+
         glass_card(
             "02 / POSE",
             "Motion Intelligence",
@@ -140,6 +208,7 @@ if selected_page == "Overview":
         )
 
     with col3:
+
         glass_card(
             "03 / AUDIO",
             "Audio Intelligence",
@@ -150,11 +219,16 @@ if selected_page == "Overview":
 
     st.write("")
 
+    # ---------------------------------------------
+    # Research capabilities
+    # ---------------------------------------------
+
     st.subheader("Research capabilities")
 
     col4, col5, col6 = st.columns(3)
 
     with col4:
+
         glass_card(
             "04 / FUSION",
             "Cross-Modal Fusion",
@@ -164,46 +238,69 @@ if selected_page == "Overview":
         )
 
     with col5:
+
         glass_card(
             "05 / XAI",
             "Explainable AI",
-            "Identify influential frames, body "
-            "joints and audio segments.",
-            "PLANNED: INTEGRATED GRADIENTS"
+            "Investigate influential facial regions, "
+            "frequency representations and future "
+            "multimodal explanations.",
+            "IN PROGRESS: VISUAL EXPLAINABILITY"
         )
 
     with col6:
+
         glass_card(
             "06 / FORENSICS",
             "Evidence Integrity",
-            "Maintain traceable evidence records "
-            "and generate forensic reports.",
-            "PLANNED: SHA-256 + REPORTING"
+            "Maintain traceable evidence fingerprints "
+            "and generate downloadable investigation "
+            "records.",
+            "IMPLEMENTED: SHA-256"
         )
 
     st.write("")
 
+    st.success(
+        "Visual deepfake detection models are "
+        "integrated into the local application."
+    )
+
     st.info(
-        "Research prototype: AI detection "
-        "models are not yet integrated."
+        "The current prototype supports sampled-frame "
+        "visual analysis. Pose dynamics, audio analysis "
+        "and full multimodal authentication remain "
+        "under development."
     )
 
 
+# =================================================
 # New investigation page
+# =================================================
 
 elif selected_page == "New Investigation":
 
     show_investigation()
 
-# Other analysis pages
+
+# =================================================
+# Visual Evidence page
+# =================================================
+
+elif selected_page == "Visual Evidence":
+
+    render_visual_evidence()
+
+
+# =================================================
+# Remaining analysis pages
+# =================================================
 
 else:
 
     st.title(selected_page)
 
     descriptions = {
-        "Visual Evidence":
-            "Facial appearance and manipulation artifacts.",
 
         "Pose Dynamics":
             "Whole-body pose and temporal movement analysis.",
@@ -224,12 +321,18 @@ else:
             "Performance metrics and ablation studies."
     }
 
-    st.write(descriptions.get(selected_page, ""))
+    st.write(
+        descriptions.get(selected_page, "")
+    )
 
-    st.info("This module is under development.")
+    st.info(
+        "This module is under development."
+    )
 
 
+# =================================================
 # Footer
+# =================================================
 
 st.markdown(
     """

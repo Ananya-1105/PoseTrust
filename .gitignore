@@ -57,3 +57,6 @@ kaggle.json
 # Windows system files
 Thumbs.db
 .DS_Store
+
+# Local deployment artifacts
+deployment/
