@@ -2,6 +2,7 @@ from pathlib import Path
 import streamlit as st
 from views.investigation import show_investigation
 from views.visual_evidence import render_visual_evidence
+from views.explainability import render_explainability
 from modules.investigation_manager import list_evidence, get_evidence, load_visual, result_path
 
 st.set_page_config(page_title='PoseTrust | Forensic Intelligence',page_icon='◈',layout='wide',initial_sidebar_state='expanded')
@@ -26,7 +27,7 @@ def pending(title,description):
 def pose_page(): pending('Pose dynamics','Whole-body keypoint and temporal analysis')
 def audio_page(): pending('Audio evidence','Audio and synchronization analysis')
 def fusion_page(): pending('Multimodal fusion','Trained cross-modal attention')
-def explain_page(): pending('Explainability','Model attribution')
+def explain_page(): render_explainability()
 def report_page():
     st.title('Forensic reports'); st.write('Generate a report from a completed visual investigation.'); st.page_link(visual,label='Open visual investigation',icon=':material/arrow_forward:')
     case_id=st.session_state.get('active_evidence_id')
@@ -71,6 +72,6 @@ with st.sidebar:
     def select_case():
         st.session_state['active_evidence_id']=st.session_state['case_selector']
     st.selectbox('Active investigation',choices,format_func=lambda x:labels.get(x,'Select evidence'),key='case_selector',on_change=select_case)
-    st.caption('Research prototype · v0.3.0 · CPU')
+    st.caption('Research prototype · v0.3.1 · CPU')
 pg.run()
 st.caption('POSETRUST / RESEARCH EDITION 2026')
