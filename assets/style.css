@@ -1,0 +1,198 @@
+
+/* POSETRUST - TWILIGHT GLASS THEME */
+
+:root {
+    --stormy: #494E6B;
+    --cloud: #98878F;
+    --sunset: #985E6D;
+    --evening: #191F32;
+    --moonlight: #E8E3EA;
+}
+
+/* Application background */
+
+.stApp {
+    background:
+        radial-gradient(
+            ellipse at top right,
+            rgba(152, 94, 109, 0.35),
+            transparent 50%
+        ),
+        linear-gradient(
+            135deg,
+            #494E6B 0%,
+            #34364C 40%,
+            #191F32 100%
+        );
+    background-attachment: fixed;
+    color: var(--moonlight);
+}
+
+/* Sidebar */
+
+[data-testid="stSidebar"] {
+    background: rgba(25, 31, 50, 0.85);
+    backdrop-filter: blur(20px);
+    border-right: 1px solid
+        rgba(232, 227, 234, 0.12);
+}
+
+/* Header */
+
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+/* Content spacing */
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    max-width: 1500px;
+}
+
+/* Branding */
+
+.brand-title {
+    font-size: 28px;
+    font-weight: 400;
+    letter-spacing: 4px;
+    color: #E8E3EA;
+}
+
+.brand-subtitle {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #C9BBC8;
+}
+
+/* Hero section */
+
+.hero-section {
+    text-align: center;
+    padding: 15px 10px 10px;
+}
+
+.hero-label {
+    font-size: 12px;
+    letter-spacing: 4px;
+    color: #D6ADBE;
+    margin-bottom: 18px;
+}
+
+.hero-title {
+    font-size: clamp(30px, 4vw, 52px);
+    font-weight: 300;
+    line-height: 1.2;
+    color: #F4EEF4;
+    margin-bottom: 18px;
+}
+
+.hero-description {
+    font-size: 16px;
+    color: #D3C9D6;
+    max-width: 750px;
+    line-height: 1.8;
+    margin: auto;
+}
+
+/* Glass cards */
+
+.glass-card {
+    background: linear-gradient(
+        135deg,
+        rgba(232, 227, 234, 0.12),
+        rgba(232, 227, 234, 0.035)
+    );
+
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+
+    border: 1px solid
+        rgba(232, 227, 234, 0.18);
+
+    border-radius: 14px;
+    padding: 25px;
+    min-height: 220px;
+
+    box-shadow: 0 8px 28px
+        rgba(0, 0, 0, 0.12);
+
+    transition: transform 0.25s ease,
+                border-color 0.25s ease;
+}
+
+.glass-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(214, 173, 190, 0.65);
+}
+
+.card-number {
+    color: #D6ADBE;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.card-title {
+    color: #F4EEF4;
+    font-size: 21px;
+    font-weight: 500;
+    margin: 12px 0;
+}
+
+.card-description {
+    font-size: 14px;
+    line-height: 1.7;
+    color: #D3C9D6;
+}
+
+.card-model {
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: #D6ADBE;
+    margin-top: 16px;
+}
+
+/* Buttons */
+
+.stButton > button {
+    background: linear-gradient(
+        110deg,
+        #985E6D,
+        #786078
+    );
+
+    color: white;
+    border: 1px solid
+        rgba(232, 227, 234, 0.25);
+
+    border-radius: 8px;
+    padding: 10px 24px;
+    font-weight: 500;
+}
+
+.stButton > button:hover {
+    background: #AD7283;
+    color: white;
+    border-color: #D6ADBE;
+}
+
+/* Upload container */
+
+[data-testid="stFileUploaderDropzone"] {
+    background: rgba(232, 227, 234, 0.07);
+    border: 1px dashed
+        rgba(232, 227, 234, 0.35);
+    border-radius: 12px;
+    padding: 25px;
+}
+
+/* Footer */
+
+.footer {
+    text-align: center;
+    padding: 25px 10px;
+    color: #C9BBC8;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+}
