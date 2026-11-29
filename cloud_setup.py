@@ -23,9 +23,22 @@ EXPECTED_ARTIFACTS = 53
 
 SETUP_LOCK = RLock()
 
+YUNET_RELATIVE_PATH = (
+    Path("pretrained")
+    / "face_detection"
+    / "face_detection_yunet_2023mar.onnx"
+)
+
+YUNET_PATH = DEPLOYMENT / YUNET_RELATIVE_PATH
+
+YUNET_SHA256 = (
+    "8F2383E4DD3CFBB4553EA8718107FC042"
+    "3210DC964F9F4280604804ED2552FA4"
+).lower()
+
 
 # ==================================================
-# SHA-256 CHECKSUM
+# SHA-256 CALCULATION
 # ==================================================
 
 def calculate_sha256(path):
@@ -45,7 +58,7 @@ def calculate_sha256(path):
 
 
 # ==================================================
-# DEPLOYMENT PACKAGE VERIFICATION
+# VERIFY VISUAL MODEL PACKAGE
 # ==================================================
 
 def validate_package(model_root):
@@ -53,12 +66,6 @@ def validate_package(model_root):
     manifest = (
         model_root
         / "deployment_checksums.sha256"
-    )
-
-    print(
-        "Checking model directory:",
-        model_root,
-        flush=True,
     )
 
     if not manifest.is_file():
@@ -71,11 +78,8 @@ def validate_package(model_root):
 
         return False
 
-    count = 0
-
+    verified = set()
     failed = []
-
-    verified_paths = set()
 
     for line in manifest.read_text(
         encoding="utf-8-sig"
@@ -85,92 +89,99 @@ def validate_package(model_root):
             continue
 
         try:
-
-            expected, relative = line.split(
-                "  ", 1
-            )
+            expected, relative = line.split("  ", 1)
 
         except ValueError:
-
             failed.append(
                 f"Invalid manifest entry: {line}"
             )
-
             continue
-
-        # Normalize Windows path separators
 
         relative = relative.replace("\\", "/")
 
-        path = (
-            model_root / relative
-        ).resolve()
-
-        # Prevent access outside model directory
+        path = (model_root / relative).resolve()
 
         if not path.is_relative_to(
             model_root.resolve()
         ):
 
-            failed.append(
-                f"Unsafe path: {relative}"
-            )
-
+            failed.append(f"Unsafe path: {relative}")
             continue
 
-        if path in verified_paths:
+        if path in verified:
 
             failed.append(
-                f"Duplicate manifest entry: {relative}"
+                f"Duplicate entry: {relative}"
             )
-
             continue
 
         if not path.is_file():
 
             failed.append(
-                f"Missing file: {relative}"
+                f"Missing artifact: {relative}"
             )
-
             continue
 
-        actual_hash = calculate_sha256(path)
-
-        if actual_hash != expected.strip().lower():
+        if calculate_sha256(path) != (
+            expected.strip().lower()
+        ):
 
             failed.append(
                 f"Checksum mismatch: {relative}"
             )
-
             continue
 
-        verified_paths.add(path)
-
-        count += 1
+        verified.add(path)
 
     print(
-        "Verified artifacts:",
-        count,
+        "Verified visual artifacts:",
+        len(verified),
         flush=True,
     )
 
     print(
-        "Failed artifacts:",
+        "Failed visual artifacts:",
         len(failed),
         flush=True,
     )
 
     for error in failed:
-
         print(error, flush=True)
 
-    valid = (
-        count == EXPECTED_ARTIFACTS
+    return (
+        len(verified) == EXPECTED_ARTIFACTS
         and not failed
     )
 
+
+# ==================================================
+# VERIFY YUNET FACE DETECTOR
+# ==================================================
+
+def validate_yunet(deployment_root):
+
+    model_path = (
+        deployment_root / YUNET_RELATIVE_PATH
+    )
+
+    if not model_path.is_file():
+
+        print(
+            "YuNet model missing:",
+            model_path,
+            flush=True,
+        )
+
+        return False
+
+    actual_hash = calculate_sha256(
+        model_path
+    )
+
+    valid = actual_hash == YUNET_SHA256
+
     print(
-        "Deployment integrity:",
+        "YuNet integrity:",
         "PASSED" if valid else "FAILED",
         flush=True,
     )
@@ -198,8 +209,6 @@ def safe_extract(zip_path, destination):
 
         for member in archive.infolist():
 
-            # Windows to Linux path compatibility
-
             normalized_name = (
                 member.filename.replace("\\", "/")
             )
@@ -208,17 +217,13 @@ def safe_extract(zip_path, destination):
                 destination / normalized_name
             ).resolve()
 
-            # Prevent unsafe extraction paths
-
             if not target.is_relative_to(
                 destination
             ):
 
                 raise RuntimeError(
-                    "Unsafe ZIP archive path detected."
+                    "Unsafe ZIP archive path."
                 )
-
-            # Create directories
 
             if (
                 member.is_dir()
@@ -232,25 +237,19 @@ def safe_extract(zip_path, destination):
 
                 continue
 
-            # Prevent duplicate file extraction
-
             if target in extracted_paths:
 
                 raise RuntimeError(
-                    "Duplicate ZIP entry detected: "
+                    "Duplicate ZIP entry: "
                     + normalized_name
                 )
 
             extracted_paths.add(target)
 
-            # Create parent directory
-
             target.parent.mkdir(
                 parents=True,
                 exist_ok=True,
             )
-
-            # Extract file using normalized path
 
             with archive.open(member) as source:
 
@@ -262,78 +261,54 @@ def safe_extract(zip_path, destination):
                     )
 
     print(
-        "ZIP extraction completed successfully.",
+        "ZIP extraction completed.",
         flush=True,
     )
 
 
 # ==================================================
-# LOCATE EXTRACTED DEPLOYMENT PACKAGE
+# LOCATE COMPLETE DEPLOYMENT DIRECTORY
 # ==================================================
 
-def locate_model_package(extraction_root):
+def locate_deployment(extraction_root):
 
-    # Expected ZIP structure:
-    # deployment/visual/v1.0/
+    expected = extraction_root / "deployment"
 
-    expected = (
-        extraction_root
-        / "deployment"
+    manifest = (
+        expected
         / "visual"
         / "v1.0"
+        / "deployment_checksums.sha256"
     )
 
-    manifest_name = (
-        "deployment_checksums.sha256"
-    )
-
-    if (expected / manifest_name).is_file():
-
-        print(
-            "Expected deployment structure found.",
-            flush=True,
-        )
+    if manifest.is_file():
 
         return expected
 
-    # Recover package if ZIP has a different
-    # enclosing directory structure
-
     candidates = list(
-        extraction_root.rglob(manifest_name)
-    )
-
-    print(
-        "Located checksum manifests:",
-        len(candidates),
-        flush=True,
+        extraction_root.rglob(
+            "deployment_checksums.sha256"
+        )
     )
 
     if len(candidates) != 1:
 
-        print(
-            "Extracted top-level entries:",
-            [
-                path.name
-                for path in extraction_root.iterdir()
-            ],
-            flush=True,
-        )
-
         raise RuntimeError(
-            "Unable to uniquely locate "
-            "the extracted model package."
+            "Unable to locate deployment package."
         )
 
     model_root = candidates[0].parent
 
-    print(
-        "Recovered model package:",
-        model_root,
-        flush=True,
-    )
+    if (
+        model_root.name != "v1.0"
+        or model_root.parent.name != "visual"
+    ):
 
-    return model_root
+        raise RuntimeError(
+            "Unexpected deployment directory layout."
+        )
+
+    return model_root.parent.parent
 
 
 # ==================================================
@@ -346,45 +321,39 @@ def prepare_cloud_models():
     with SETUP_LOCK:
 
         print(
-            "=" * 60,
-            flush=True,
-        )
-
-        print(
             "POSETRUST CLOUD INITIALIZATION",
             flush=True,
         )
 
-        print(
-            "=" * 60,
-            flush=True,
+        visual_ready = validate_package(
+            MODEL_ROOT
         )
 
-        # Existing local or cloud deployment
+        yunet_ready = validate_yunet(
+            DEPLOYMENT
+        )
 
-        if validate_package(MODEL_ROOT):
+        # Reuse complete verified deployment
+
+        if visual_ready and yunet_ready:
 
             print(
-                "Existing model package verified.",
+                "All deployment assets already verified.",
                 flush=True,
             )
 
             return True
 
-        # Do not overwrite an existing invalid package
+        # Protect an existing invalid visual package
 
-        if DEPLOYMENT.exists():
+        if DEPLOYMENT.exists() and not visual_ready:
 
             raise RuntimeError(
-                "Existing deployment directory is "
-                "incomplete or invalid. "
-                "Inspect deployment assets before "
-                "replacing them."
+                "Existing visual deployment is invalid. "
+                "Inspect deployment assets before replacement."
             )
 
         import gdown
-
-        # Read Streamlit secrets
 
         drive_id = st.secrets[
             "MODEL_DRIVE_ID"
@@ -403,10 +372,8 @@ def prepare_cloud_models():
         ):
 
             raise RuntimeError(
-                "Invalid SHA-256 value in secrets."
+                "Invalid ZIP SHA-256 configuration."
             )
-
-        # Temporary download and extraction workspace
 
         with TemporaryDirectory(
             dir=ROOT
@@ -417,7 +384,7 @@ def prepare_cloud_models():
             zip_path = temp_path / "models.zip"
 
             print(
-                "Downloading model package...",
+                "Downloading deployment package...",
                 flush=True,
             )
 
@@ -433,39 +400,21 @@ def prepare_cloud_models():
             ):
 
                 raise RuntimeError(
-                    "Model package download failed."
+                    "Deployment download failed."
                 )
 
-            print(
-                "Downloaded bytes:",
-                zip_path.stat().st_size,
-                flush=True,
-            )
-
-            # Verify downloaded ZIP
-
-            print(
-                "Verifying ZIP SHA-256...",
-                flush=True,
-            )
-
-            actual_hash = calculate_sha256(
-                zip_path
-            )
-
-            if actual_hash != expected_hash:
+            if calculate_sha256(zip_path) != (
+                expected_hash
+            ):
 
                 raise RuntimeError(
-                    "Model ZIP checksum "
-                    "verification failed."
+                    "ZIP SHA-256 verification failed."
                 )
 
             print(
                 "ZIP SHA-256 verification: PASSED",
                 flush=True,
             )
-
-            # Extract ZIP
 
             extraction_root = (
                 temp_path / "extracted"
@@ -478,62 +427,99 @@ def prepare_cloud_models():
                 extraction_root,
             )
 
-            # Locate extracted model package
-
-            staged_models = locate_model_package(
+            staged_deployment = locate_deployment(
                 extraction_root
             )
 
-            # Validate all model artifacts
-
-            if not validate_package(staged_models):
-
-                raise RuntimeError(
-                    "Extracted model package "
-                    "integrity check failed. "
-                    "Inspect deployment logs."
-                )
-
-            # Build final deployment structure
-            # inside the temporary directory first
-
-            staged_deployment = (
-                temp_path / "ready_deployment"
-            )
-
-            staged_target = (
+            staged_models = (
                 staged_deployment
                 / "visual"
                 / "v1.0"
             )
 
-            staged_target.parent.mkdir(
-                parents=True,
-                exist_ok=True,
-            )
+            if not validate_package(staged_models):
 
-            shutil.move(
-                str(staged_models),
-                str(staged_target),
-            )
+                raise RuntimeError(
+                    "Extracted visual package is invalid."
+                )
 
-            # Publish verified deployment
+            if not validate_yunet(staged_deployment):
 
-            shutil.move(
-                str(staged_deployment),
-                str(DEPLOYMENT),
-            )
+                raise RuntimeError(
+                    "Extracted YuNet model is invalid."
+                )
 
-        # Final deployment verification
+            # Recover missing YuNet model without
+            # replacing existing verified visual models
+
+            if visual_ready:
+
+                source = (
+                    staged_deployment
+                    / YUNET_RELATIVE_PATH
+                )
+
+                YUNET_PATH.parent.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+
+                temporary_model = (
+                    YUNET_PATH.with_suffix(".tmp")
+                )
+
+                shutil.copy2(
+                    source,
+                    temporary_model,
+                )
+
+                temporary_model.replace(
+                    YUNET_PATH
+                )
+
+                print(
+                    "YuNet model recovered successfully.",
+                    flush=True,
+                )
+
+            else:
+
+                # Fresh installation:
+                # Preserve the entire deployment directory
+
+                shutil.move(
+                    str(staged_deployment),
+                    str(DEPLOYMENT),
+                )
+
+                print(
+                    "Complete deployment installed.",
+                    flush=True,
+                )
+
+        # Final integrity verification
 
         if not validate_package(MODEL_ROOT):
 
             raise RuntimeError(
-                "Final deployment verification failed."
+                "Final visual verification failed."
             )
 
+        if not validate_yunet(DEPLOYMENT):
+
+            raise RuntimeError(
+                "Final YuNet verification failed."
+            )
+
+        print("=" * 60, flush=True)
+
         print(
-            "=" * 60,
+            "Verified visual artifacts: 53/53",
+            flush=True,
+        )
+
+        print(
+            "YuNet face detector: VERIFIED",
             flush=True,
         )
 
@@ -542,9 +528,6 @@ def prepare_cloud_models():
             flush=True,
         )
 
-        print(
-            "=" * 60,
-            flush=True,
-        )
+        print("=" * 60, flush=True)
 
         return True
