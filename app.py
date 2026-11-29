@@ -7,6 +7,15 @@ from modules.investigation_manager import list_evidence, get_evidence, load_visu
 from views.pose_dynamics import render_pose_dynamics
 
 st.set_page_config(page_title='PoseTrust | Forensic Intelligence',page_icon='◈',layout='wide',initial_sidebar_state='expanded')
+from cloud_setup import prepare_cloud_models
+
+try:
+    with st.spinner("Preparing PoseTrust model assets..."):
+        prepare_cloud_models()
+
+except Exception as exc:
+    st.error(f"Deployment initialization failed: {exc}")
+    st.stop()
 st.markdown('<style>'+ (Path(__file__).parent/'assets'/'style.css').read_text(encoding='utf-8')+'</style>',unsafe_allow_html=True)
 
 def overview():
