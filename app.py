@@ -4,27 +4,29 @@ from views.investigation import show_investigation
 from views.visual_evidence import render_visual_evidence
 from views.explainability import render_explainability
 from modules.investigation_manager import list_evidence, get_evidence, load_visual, result_path
+from views.pose_dynamics import render_pose_dynamics
 
 st.set_page_config(page_title='PoseTrust | Forensic Intelligence',page_icon='◈',layout='wide',initial_sidebar_state='expanded')
 st.markdown('<style>'+ (Path(__file__).parent/'assets'/'style.css').read_text(encoding='utf-8')+'</style>',unsafe_allow_html=True)
 
 def overview():
     st.caption('POSETRUST / RESEARCH WORKSPACE')
-    st.markdown('<div class="hero"><div class="eyebrow">FORENSIC INTELLIGENCE / 2026</div><h1>Evidence beyond appearance.</h1><p>Investigate facial artifacts, motion and audio-visual consistency in a single research workspace.</p></div>',unsafe_allow_html=True)
+    st.markdown('<div class="hero"><div class="eyebrow">FORENSIC INTELLIGENCE / 2026</div><h1>Evidence beyond appearance.</h1><p>Investigate facial artifacts, spectral characteristics and preliminary whole-body landmarks in a traceable forensic research workspace.</p></div>',unsafe_allow_html=True)
     st.page_link(visual,label='Launch visual investigation',icon=':material/arrow_forward:')
     st.subheader('Visual research benchmark')
     for c,(name,value) in zip(st.columns(4),[('EfficientNet accuracy','97.71%'),('ViT + FFT accuracy','84.64%'),('Fusion macro F1','81.95%'),('Held-out images','5,514')]):
         with c: st.metric(name,value,border=True)
     st.caption('Image-level research results, not video-level accuracy.')
     st.subheader('Investigation workspace')
-    for cols,items in [(st.columns(3),[(investigation,'Evidence intake','Register video and SHA-256 fingerprints',True),(visual,'Visual intelligence','Inspect facial crops and four models',True),(pose,'Pose dynamics','Whole-body motion analysis',False)]),(st.columns(3),[(audio,'Audio evidence','Speech and synchronization',False),(fusion,'Multimodal fusion','Cross-modal research',False),(reports,'Forensic reports','Export visual investigation PDF',True)])]:
+    for cols,items in [(st.columns(3),[(investigation,'Evidence intake','Register video and SHA-256 fingerprints',True),(visual,'Visual intelligence','Inspect facial crops and four models',True),(pose,'Pose dynamics','Preliminary whole-body landmark analysis',True)]),(st.columns(3),[(audio,'Audio evidence','Speech and synchronization',False),(fusion,'Multimodal fusion','Cross-modal research',False),(reports,'Forensic reports','Export visual investigation PDF',True)])]:
         for col,(page,title,desc,ready) in zip(cols,items):
             with col,st.container(border=True):
                 st.caption('AVAILABLE' if ready else 'PLANNED'); st.subheader(title); st.write(desc); st.page_link(page,label='Open workspace',icon=':material/arrow_forward:')
 
 def pending(title,description):
     st.title(title); st.info(description+' — under development. No model results are available yet.')
-def pose_page(): pending('Pose dynamics','Whole-body keypoint and temporal analysis')
+def pose_page():
+    render_pose_dynamics()
 def audio_page(): pending('Audio evidence','Audio and synchronization analysis')
 def fusion_page(): pending('Multimodal fusion','Trained cross-modal attention')
 def explain_page(): render_explainability()
